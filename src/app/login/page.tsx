@@ -24,10 +24,16 @@ export default function LoginPage() {
     setIsLoading(true);
     
     try {
-      const success = await login(email, voterId);
-      if (success) {
-        toast({ title: "Welcome back!", description: "Successfully logged in." });
-        router.push("/dashboard");
+      const loggedInUser = await login(email, voterId);
+      if (loggedInUser) {
+        toast({ title: "Welcome back!", description: `Logged in as ${loggedInUser.name}.` });
+        
+        // Redirect based on role
+        if (loggedInUser.role === "admin") {
+          router.push("/admin/dashboard");
+        } else {
+          router.push("/dashboard");
+        }
       } else {
         toast({ 
           variant: "destructive", 

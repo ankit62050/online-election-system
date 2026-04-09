@@ -29,9 +29,15 @@ export default function RegisterPage() {
     setIsLoading(true);
     
     try {
-      await register(formData.name, formData.email, formData.voterId, formData.role);
+      const newUser = await register(formData.name, formData.email, formData.voterId, formData.role);
       toast({ title: "Account created!", description: "Welcome to VoterLink." });
-      router.push("/dashboard");
+      
+      // Redirect based on role
+      if (newUser.role === "admin") {
+        router.push("/admin/dashboard");
+      } else {
+        router.push("/dashboard");
+      }
     } catch (error) {
       toast({ variant: "destructive", title: "Registration failed", description: "Please try again." });
     } finally {

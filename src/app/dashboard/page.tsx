@@ -7,6 +7,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { useRouter } from "next/navigation";
 import { Calendar, Users, Award, CheckCircle2, AlertCircle } from "lucide-react";
 import {
   Dialog,
@@ -20,6 +21,7 @@ import {
 
 export default function DashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const router = useRouter();
   const [elections, setElections] = useState<Election[]>([]);
   const [votedStatus, setVotedStatus] = useState<Record<string, boolean>>({});
   const [selectedElection, setSelectedElection] = useState<Election | null>(null);
@@ -28,6 +30,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (user) {
+      if (user.role === "admin") {
+        router.push("/admin/dashboard");
+        return;
+      }
+      
       const data = db.getElections();
       setElections(data);
       
@@ -37,7 +44,7 @@ export default function DashboardPage() {
       });
       setVotedStatus(status);
     }
-  }, [user]);
+  }, [user, router]);
 
   if (authLoading || !user) {
     return <div className="p-20 text-center">Loading...</div>;

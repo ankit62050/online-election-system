@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string, voterId: string) => Promise<boolean>;
-  register: (name: string, email: string, voterId: string, role: "voter" | "admin") => Promise<void>;
+  login: (email: string, voterId: string) => Promise<User | null>;
+  register: (name: string, email: string, voterId: string, role: "voter" | "admin") => Promise<User>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -29,13 +29,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, voterId: string) => {
     const users = db.getUsers();
-    const foundUser = users.find(u => u.email === email && u.voterId === voterId);
+    // Normalize inputs for comparison
+    const foundUser = users.find(
+      u => u.email.toLowerCase() === email.toLowerCase() && 
+           u.voterId.toUpperCase() === voterId.toUpperCase()
+    );
     if (foundUser) {
       setUser(foundUser);
       localStorage.setItem("voterlink_session", JSON.stringify(foundUser));
-      return true;
+      return foundUser;
     }
-    return false;
+    return null;
   };
 
   const register = async (name: string, email: string, voterId: string, role: "voter" | "admin") => {
@@ -43,12 +47,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       id: Math.random().toString(36).substr(2, 9),
       name,
       email,
-      voterId,
+      voterId: voterId.toUpperCase(),
       role
     };
     db.addUser(newUser);
     setUser(newUser);
     localStorage.setItem("voterlink_session", JSON.stringify(newUser));
+    return newUser;
   };
 
   const logout = () => {

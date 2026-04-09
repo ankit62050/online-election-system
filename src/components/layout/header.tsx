@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { Vote, Shield, LogOut, Menu, UserCircle, Settings, ClipboardList } from "lucide-react";
+import { Vote, Shield, LogOut, Menu, UserCircle } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,10 +25,6 @@ export function Header() {
         </Link>
 
         <nav className="hidden md:flex items-center gap-6">
-          <Link href="/testing-docs" className="text-sm font-medium hover:text-primary transition-colors flex items-center gap-1.5">
-            <ClipboardList className="h-4 w-4" />
-            Testing Docs
-          </Link>
           {user ? (
             <>
               <Link href="/dashboard" className="text-sm font-medium hover:text-primary transition-colors">
@@ -80,9 +76,6 @@ export function Header() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem asChild>
-                <Link href="/testing-docs">Testing Documentation</Link>
-              </DropdownMenuItem>
               {!user ? (
                 <>
                   <DropdownMenuItem asChild>
