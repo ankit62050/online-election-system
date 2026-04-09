@@ -1,3 +1,16 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-voting",
+      "description": "Secure digital voting representation",
+      "imageUrl": "https://picsum.photos/seed/voterlink1/1200/600",
+      "imageHint": "digital voting"
+    },
+    {
+      "id": "election-card-1",
+      "description": "Election icon abstract",
+      "imageUrl": "https://picsum.photos/seed/voterlink2/400/300",
+      "imageHint": "ballot box"
+    }
+  ]
 }
