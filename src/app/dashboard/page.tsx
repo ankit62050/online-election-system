@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { db, Election, Candidate } from "@/lib/store";
+import { db, Election, Candidate, Vote } from "@/lib/store";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import { Calendar, Users, Award, CheckCircle2, AlertCircle } from "lucide-react";
+import { Calendar, Users, Award, CheckCircle2, AlertCircle, Edit3 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -23,13 +23,17 @@ export default function DashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const [elections, setElections] = useState<Election[]>([]);
-  const [votedStatus, setVotedStatus] = useState<Record<string, boolean>>({});
+  const [userVotes, setUserVotes] = useState<Record<string, Vote | undefined>>({});
   const [selectedElection, setSelectedElection] = useState<Election | null>(null);
   const [selectedCandidate, setSelectedCandidate] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
-    if (user) {
+    if (!authLoading) {
+      if (!user) {
+        router.push("/login");
+        return;
+      }
       if (user.role === "admin") {
         router.push("/admin/dashboard");
         return;
@@ -38,13 +42,13 @@ export default function DashboardPage() {
       const data = db.getElections();
       setElections(data);
       
-      const status: Record<string, boolean> = {};
+      const votesMap: Record<string, Vote | undefined> = {};
       data.forEach(e => {
-        status[e.id] = db.hasVoted(user.voterId, e.id);
+        votesMap[e.id] = db.hasVoted(user.voterId, e.id);
       });
-      setVotedStatus(status);
+      setUserVotes(votesMap);
     }
-  }, [user, router]);
+  }, [user, router, authLoading]);
 
   if (authLoading || !user) {
     return <div className="p-20 text-center">Loading...</div>;
@@ -53,20 +57,23 @@ export default function DashboardPage() {
   const handleVote = () => {
     if (!selectedElection || !selectedCandidate) return;
 
-    db.addVote({
-      id: Math.random().toString(36).substr(2, 9),
+    const isModifying = !!userVotes[selectedElection.id];
+
+    db.addOrUpdateVote({
+      id: userVotes[selectedElection.id]?.id || Math.random().toString(36).substr(2, 9),
       voterId: user.voterId,
       electionId: selectedElection.id,
       candidateId: selectedCandidate,
       timestamp: new Date().toISOString()
     });
 
-    setVotedStatus({ ...votedStatus, [selectedElection.id]: true });
+    const updatedVotes = { ...userVotes, [selectedElection.id]: db.hasVoted(user.voterId, selectedElection.id) };
+    setUserVotes(updatedVotes);
     setSelectedElection(null);
     setSelectedCandidate(null);
     
     toast({
-      title: "Vote cast successfully!",
+      title: isModifying ? "Vote modified!" : "Vote cast successfully!",
       description: `Your vote for ${selectedElection.title} has been recorded.`,
     });
   };
@@ -97,7 +104,10 @@ export default function DashboardPage() {
 
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
         {elections.map((election) => {
-          const hasVoted = votedStatus[election.id];
+          const vote = userVotes[election.id];
+          const hasVoted = !!vote;
+          const isClosed = election.status !== "active";
+
           return (
             <Card key={election.id} className={`overflow-hidden transition-all hover:shadow-lg ${hasVoted ? 'bg-muted/30' : ''}`}>
               <CardHeader className="pb-4">
@@ -125,22 +135,28 @@ export default function DashboardPage() {
                 </div>
               </CardContent>
               <CardFooter className="pt-2">
-                <Dialog>
+                <Dialog onOpenChange={(open) => {
+                  if (open) {
+                    setSelectedElection(election);
+                    setSelectedCandidate(vote?.candidateId || null);
+                  }
+                }}>
                   <DialogTrigger asChild>
                     <Button 
-                      className="w-full" 
+                      className="w-full gap-2" 
                       variant={hasVoted ? "outline" : "default"}
-                      disabled={hasVoted || election.status !== "active"}
-                      onClick={() => setSelectedElection(election)}
+                      disabled={isClosed}
                     >
-                      {hasVoted ? "Participation Confirmed" : "Cast Your Vote"}
+                      {hasVoted ? <><Edit3 className="h-4 w-4" /> Change Vote</> : "Cast Your Vote"}
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                       <DialogTitle>{election.title}</DialogTitle>
                       <DialogDescription>
-                        Select your preferred candidate. This action cannot be undone.
+                        {hasVoted 
+                          ? "You have already voted. You can modify your selection until the deadline." 
+                          : "Select your preferred candidate. You can modify your choice until the election ends."}
                       </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -162,7 +178,9 @@ export default function DashboardPage() {
                     </div>
                     <DialogFooter>
                       <Button variant="outline" onClick={() => setSelectedElection(null)}>Cancel</Button>
-                      <Button onClick={handleVote} disabled={!selectedCandidate}>Confirm Vote</Button>
+                      <Button onClick={handleVote} disabled={!selectedCandidate}>
+                        {hasVoted ? "Update Vote" : "Confirm Vote"}
+                      </Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>

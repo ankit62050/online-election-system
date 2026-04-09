@@ -9,12 +9,14 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { UserCircle, Mail, Shield } from "lucide-react";
+import { UserCircle, Mail, Shield, AlertCircle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [voterId, setVoterId] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { login } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
@@ -22,24 +24,19 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setError(null);
     
     try {
-      const loggedInUser = await login(email, voterId);
-      if (loggedInUser) {
-        toast({ title: "Welcome back!", description: `Logged in as ${loggedInUser.name}.` });
-        
-        // Redirect based on role
-        if (loggedInUser.role === "admin") {
+      const response = await login(email, voterId);
+      if (response.user) {
+        toast({ title: "Welcome back!", description: `Logged in as ${response.user.name}.` });
+        if (response.user.role === "admin") {
           router.push("/admin/dashboard");
         } else {
           router.push("/dashboard");
         }
       } else {
-        toast({ 
-          variant: "destructive", 
-          title: "Login failed", 
-          description: "Invalid email or Voter ID. Please try again." 
-        });
+        setError(response.error || "Login failed. Please try again.");
       }
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "Something went wrong." });
@@ -62,6 +59,14 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent className="pt-8">
           <form onSubmit={handleSubmit} className="space-y-6">
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Login Error</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            
             <div className="space-y-2">
               <Label htmlFor="email" className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-primary" /> Email Address
@@ -82,7 +87,7 @@ export default function LoginPage() {
               </Label>
               <Input 
                 id="voterId" 
-                type="text" 
+                type="password" 
                 placeholder="VOTER-123-456" 
                 value={voterId}
                 onChange={(e) => setVoterId(e.target.value)}
@@ -104,9 +109,10 @@ export default function LoginPage() {
             </Link>
           </div>
           <div className="bg-accent/50 p-4 rounded-lg text-xs text-accent-foreground border border-accent">
-            <p className="font-bold mb-1">Testing Note:</p>
-            <p>Admin: admin@voterlink.com | VoterID: ADMIN001</p>
-            <p>Voter: john@voterlink.com | VoterID: VOTER001</p>
+            <p className="font-bold mb-1">Security Note:</p>
+            <p>Admin: admin@voterlink.com | ID: ADMIN001</p>
+            <p>Voter: john@voterlink.com | ID: VOTER001</p>
+            <p className="mt-2 text-[10px] opacity-70">Accounts lock after 3 failed attempts.</p>
           </div>
         </CardFooter>
       </Card>

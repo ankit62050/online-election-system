@@ -17,25 +17,33 @@ import {
   AlertTriangle,
   PlayCircle,
   StopCircle,
-  TrendingUp
+  TrendingUp,
+  Unlock,
+  Lock
 } from "lucide-react";
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/hooks/use-toast";
 
 export default function AdminDashboard() {
   const { user, isLoading: authLoading } = useAuth();
   const [elections, setElections] = useState<Election[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [votes, setVotes] = useState<Vote[]>([]);
+  const { toast } = useToast();
+
+  const refreshData = () => {
+    setElections(db.getElections());
+    setUsers(db.getUsers());
+    setVotes(db.getVotes());
+  };
 
   useEffect(() => {
-    if (user?.role === "admin") {
-      setElections(db.getElections());
-      setUsers(db.getUsers());
-      setVotes(db.getVotes());
+    if (!authLoading && user?.role === "admin") {
+      refreshData();
     }
-  }, [user]);
+  }, [user, authLoading]);
 
   if (authLoading || !user) return <div className="p-20 text-center">Loading...</div>;
   if (user.role !== "admin") return <div className="p-20 text-center text-destructive">Unauthorized Access</div>;
@@ -43,7 +51,16 @@ export default function AdminDashboard() {
   const toggleElectionStatus = (id: string, currentStatus: string) => {
     const nextStatus = currentStatus === "active" ? "ended" : "active";
     db.updateElection(id, { status: nextStatus as any });
-    setElections(db.getElections());
+    refreshData();
+  };
+
+  const handleUnlockUser = (voterId: string) => {
+    const targetUser = users.find(u => u.voterId === voterId);
+    if (targetUser) {
+      db.updateUser(targetUser.id, { isLocked: false, failedAttempts: 0 });
+      refreshData();
+      toast({ title: "User Unlocked", description: `Access restored for ${targetUser.name}.` });
+    }
   };
 
   return (
@@ -51,9 +68,9 @@ export default function AdminDashboard() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
         <div>
           <h1 className="text-4xl font-headline font-bold text-primary flex items-center gap-3">
-            <Shield className="h-10 w-10" /> Admin Command Center
+            <ShieldIcon className="h-10 w-10" /> Admin Command Center
           </h1>
-          <p className="text-muted-foreground">Manage elections, candidates, and real-time verification.</p>
+          <p className="text-muted-foreground">Manage elections, candidates, and security policies.</p>
         </div>
         <Button size="lg" asChild className="shadow-lg hover:shadow-primary/20 bg-secondary text-primary font-bold">
           <Link href="/admin/elections/new">
@@ -177,7 +194,7 @@ export default function AdminDashboard() {
            <Card>
             <CardHeader>
               <CardTitle>Registered Voters</CardTitle>
-              <CardDescription>Database of all verified users in the system.</CardDescription>
+              <CardDescription>Security status and account management.</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
@@ -187,6 +204,7 @@ export default function AdminDashboard() {
                     <TableHead>Email</TableHead>
                     <TableHead>Voter ID</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -196,7 +214,23 @@ export default function AdminDashboard() {
                       <TableCell>{voter.email}</TableCell>
                       <TableCell><code className="bg-muted px-1 rounded">{voter.voterId}</code></TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-green-600 bg-green-50 border-green-200">Verified</Badge>
+                        {voter.isLocked ? (
+                          <Badge variant="destructive" className="gap-1"><Lock className="h-3 w-3" /> Locked</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-green-600 bg-green-50 border-green-200">Verified</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {voter.isLocked && (
+                          <Button 
+                            variant="secondary" 
+                            size="sm" 
+                            className="gap-2"
+                            onClick={() => handleUnlockUser(voter.voterId)}
+                          >
+                            <Unlock className="h-4 w-4" /> Unlock
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -229,7 +263,7 @@ function StatsCard({ title, value, icon: Icon, color }: any) {
   );
 }
 
-const Shield = ({ className }: { className?: string }) => (
+const ShieldIcon = ({ className }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     width="24"

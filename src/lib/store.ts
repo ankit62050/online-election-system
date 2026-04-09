@@ -1,8 +1,6 @@
 "use client";
 
 // Simple in-memory storage for college-level PBL.
-// In a real production app, this would be MongoDB or PostgreSQL.
-
 export type Role = "voter" | "admin";
 
 export interface User {
@@ -10,8 +8,9 @@ export interface User {
   name: string;
   email: string;
   voterId: string;
-  password?: string;
   role: Role;
+  failedAttempts?: number;
+  isLocked?: boolean;
 }
 
 export interface Candidate {
@@ -40,40 +39,25 @@ export interface Vote {
   timestamp: string;
 }
 
-// Initial Mock Data
-const INITIAL_ELECTIONS: Election[] = [
-  {
-    id: "e1",
-    title: "Student Council 2024",
-    description: "Annual election to choose the student representatives for the next academic year.",
-    startDate: "2024-01-01",
-    endDate: "2024-12-31",
-    status: "active",
-    candidates: [
-      { id: "c1", name: "Alice Johnson", party: "Unity Party", electionId: "e1", bio: "Passionate about student welfare." },
-      { id: "c2", name: "Bob Smith", party: "Action Group", electionId: "e1", bio: "Focused on infrastructure improvements." }
-    ]
-  },
-  {
-    id: "e2",
-    title: "National Tech Board",
-    description: "Electing the new members for the technology oversight committee.",
-    startDate: "2024-05-01",
-    endDate: "2024-12-31",
-    status: "active",
-    candidates: [
-      { id: "c3", name: "Charlie Davis", party: "Innovate", electionId: "e2", bio: "AI specialist with 10 years experience." },
-      { id: "c4", name: "Diana Prince", party: "Legacy", electionId: "e2", bio: "Former board member advocating for ethics." }
-    ]
-  }
-];
-
 class StorageManager {
   private users: User[] = [
-    { id: "u1", name: "Admin User", email: "admin@voterlink.com", voterId: "ADMIN001", role: "admin" },
-    { id: "u2", name: "John Doe", email: "john@voterlink.com", voterId: "VOTER001", role: "voter" }
+    { id: "u1", name: "Admin User", email: "admin@voterlink.com", voterId: "ADMIN001", role: "admin", failedAttempts: 0, isLocked: false },
+    { id: "u2", name: "John Doe", email: "john@voterlink.com", voterId: "VOTER001", role: "voter", failedAttempts: 0, isLocked: false }
   ];
-  private elections: Election[] = [...INITIAL_ELECTIONS];
+  private elections: Election[] = [
+    {
+      id: "e1",
+      title: "Student Council 2024",
+      description: "Annual election to choose the student representatives for the next academic year.",
+      startDate: "2024-01-01",
+      endDate: "2024-12-31",
+      status: "active",
+      candidates: [
+        { id: "c1", name: "Alice Johnson", party: "Unity Party", electionId: "e1", bio: "Passionate about student welfare." },
+        { id: "c2", name: "Bob Smith", party: "Action Group", electionId: "e1", bio: "Focused on infrastructure improvements." }
+      ]
+    }
+  ];
   private votes: Vote[] = [];
 
   constructor() {
@@ -101,7 +85,12 @@ class StorageManager {
   getVotes() { return this.votes; }
 
   addUser(user: User) {
-    this.users.push(user);
+    this.users.push({ ...user, failedAttempts: 0, isLocked: false });
+    this.save();
+  }
+
+  updateUser(id: string, updates: Partial<User>) {
+    this.users = this.users.map(u => u.id === id ? { ...u, ...updates } : u);
     this.save();
   }
 
@@ -115,13 +104,18 @@ class StorageManager {
     this.save();
   }
 
-  addVote(vote: Vote) {
-    this.votes.push(vote);
+  addOrUpdateVote(vote: Vote) {
+    const existingIdx = this.votes.findIndex(v => v.voterId === vote.voterId && v.electionId === vote.electionId);
+    if (existingIdx > -1) {
+      this.votes[existingIdx] = vote;
+    } else {
+      this.votes.push(vote);
+    }
     this.save();
   }
 
   hasVoted(voterId: string, electionId: string) {
-    return this.votes.some(v => v.voterId === voterId && v.electionId === electionId);
+    return this.votes.find(v => v.voterId === voterId && v.electionId === electionId);
   }
 
   getResults(electionId: string) {
